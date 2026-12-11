@@ -1,0 +1,8 @@
+/build/
+/target/
+/coratex.db
+/coratex.db.tmp
+*.o
+*.a
+*.lib
+*.exe
