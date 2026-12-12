@@ -24,7 +24,34 @@ jobs:
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build --config Release --parallel 2
-      - name: Smoke test
-        if: runner.os != 'Windows'
+      - name: Smoke test CLI
+        shell: bash
         run: |
-          printf '/teach hello => world\nhello\n/exit\n' | ./build/coratex
+          printf 'status\nexit\n' | cargo run --release --bin CoraTexCli
+      - name: Upload Windows CLI
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoraTexCli-windows-x64
+          path: |
+            target/release/CoraTexCli.exe
+            target/release/train.exe
+            target/release/chat.exe
+      - name: Upload Linux CLI
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoraTexCli-linux-x64
+          path: |
+            target/release/CoraTexCli
+            target/release/train
+            target/release/chat
+      - name: Build Debian package
+        if: runner.os == 'Linux'
+        run: bash packaging/build-deb.sh
+      - name: Upload Debian package
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoraTexCli-deb-amd64
+          path: dist/*.deb
