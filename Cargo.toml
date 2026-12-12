@@ -7,6 +7,18 @@ edition = "2021"
 name = "coratex_memory"
 crate-type = ["staticlib", "rlib"]
 
+[[bin]]
+name = "CoraTexCli"
+path = "src/bin/coratex_cli.rs"
+
+[[bin]]
+name = "train"
+path = "src/bin/train.rs"
+
+[[bin]]
+name = "chat"
+path = "src/bin/chat.rs"
+
 [profile.release]
 opt-level = 3
 lto = true
