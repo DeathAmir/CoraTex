@@ -1,5 +1,4 @@
 use std::collections::{HashMap, HashSet};
-use std::ffi::c_char;
 use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::path::Path;
