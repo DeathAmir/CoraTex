@@ -14,7 +14,7 @@ impl BpeTokenizer {
             .filter(|word: &Vec<String>| !word.is_empty())
             .collect();
 
-        let mut vocab = vec!["<pad>".to_string(), "<unk>".to_string(), "<bos>".to_string(), "<eos>".to_string()];
+        let mut vocab = vec!["<pad>".to_string(), "<unk>".to_string(), "<bos>".to_string(), "<eos>".to_string(), " ".to_string()];
         let mut seen = HashMap::new();
         for word in &words {
             for token in word {
@@ -64,7 +64,7 @@ impl BpeTokenizer {
 
     pub fn encode(&self, text: &str) -> Vec<u32> {
         let mut output = Vec::new();
-        for word in text.split_whitespace() {
+        for (word_index, word) in text.split_whitespace().enumerate() {
             let mut pieces: Vec<String> = word.chars().map(|c| c.to_string()).collect();
             loop {
                 let mut best: Option<(usize, usize)> = None;
@@ -83,8 +83,7 @@ impl BpeTokenizer {
                 let id = self.vocab.iter().position(|token| token == &piece).unwrap_or(1) as u32;
                 output.push(id);
             }
-            let space = self.vocab.iter().position(|token| token == " ") ;
-            if let Some(id) = space { output.push(id as u32); }
+            if word_index + 1 < text.split_whitespace().count() { output.push(4); }
         }
         output
     }
@@ -132,6 +131,6 @@ mod tests {
         let text = "hello world hello";
         let tokenizer = BpeTokenizer::train(text, 64);
         let ids = tokenizer.encode(text);
-        assert_eq!(tokenizer.decode(&ids), "hello world hello ");
+        assert_eq!(tokenizer.decode(&ids), "hello world hello");
     }
 }
