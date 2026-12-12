@@ -10,3 +10,6 @@
 /datasets/train.txt
 /coratex.ctx
 /coratex.tokenizer
+
+/coratex.toml
+/dist/
