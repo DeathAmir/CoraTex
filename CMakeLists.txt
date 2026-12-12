@@ -33,6 +33,10 @@ add_dependencies(coratex coratex_rust)
 target_include_directories(coratex PRIVATE "${CMAKE_SOURCE_DIR}/cpp/include")
 target_link_libraries(coratex PRIVATE coratex_memory)
 
+if(WIN32)
+    target_link_libraries(coratex PRIVATE ws2_32 advapi32 ntdll userenv)
+endif()
+
 if(UNIX AND NOT APPLE)
     target_link_libraries(coratex PRIVATE pthread dl m rt)
 endif()
