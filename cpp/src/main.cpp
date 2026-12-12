@@ -49,6 +49,7 @@ int main(int argc, char** argv) {
 
     std::cout << "CoraTex 0.1 | type /help for commands\n";
     std::string line;
+    std::vector<std::uint64_t> last_tokens;
     while (std::cout << "> " && std::getline(std::cin, line)) {
         if (line == "/exit") break;
         if (line == "/help") {
