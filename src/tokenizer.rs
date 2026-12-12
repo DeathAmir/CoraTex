@@ -1,8 +1,10 @@
 use std::collections::HashMap;
+use std::io::{Read, Write};
 
 #[derive(Clone, Default)]
 pub struct BpeTokenizer {
     pub vocab: Vec<String>,
+    token_ids: HashMap<String, u32>,
     ranks: HashMap<(String, String), usize>,
 }
 
@@ -15,7 +17,7 @@ impl BpeTokenizer {
             .collect();
 
         let mut vocab = vec!["<pad>".to_string(), "<unk>".to_string(), "<bos>".to_string(), "<eos>".to_string(), " ".to_string()];
-        let mut seen = HashMap::new();
+        let mut seen: HashMap<String, u32> = vocab.iter().enumerate().map(|(i, s)| (s.clone(), i as u32)).collect();
         for word in &words {
             for token in word {
                 if !seen.contains_key(token) {
@@ -59,12 +61,14 @@ impl BpeTokenizer {
             }
         }
         let ranks = merges.into_iter().enumerate().map(|(rank, pair)| (pair, rank)).collect();
-        Self { vocab, ranks }
+        let token_ids = vocab.iter().enumerate().map(|(i, token)| (token.clone(), i as u32)).collect();
+        Self { vocab, token_ids, ranks }
     }
 
     pub fn encode(&self, text: &str) -> Vec<u32> {
         let mut output = Vec::new();
-        for (word_index, word) in text.split_whitespace().enumerate() {
+        let words: Vec<&str> = text.split_whitespace().collect();
+        for (word_index, word) in words.iter().enumerate() {
             let mut pieces: Vec<String> = word.chars().map(|c| c.to_string()).collect();
             loop {
                 let mut best: Option<(usize, usize)> = None;
@@ -80,10 +84,9 @@ impl BpeTokenizer {
                 pieces.remove(index + 1);
             }
             for piece in pieces {
-                let id = self.vocab.iter().position(|token| token == &piece).unwrap_or(1) as u32;
-                output.push(id);
+                output.push(*self.token_ids.get(&piece).unwrap_or(&1));
             }
-            if word_index + 1 < text.split_whitespace().count() { output.push(4); }
+            if word_index + 1 < words.len() { output.push(4); }
         }
         output
     }
@@ -101,7 +104,6 @@ impl BpeTokenizer {
     }
 
     pub fn save(&self, path: &str) -> std::io::Result<()> {
-        use std::io::Write;
         let mut file = std::fs::File::create(path)?;
         file.write_all(b"CTXBPE01")?;
         file.write_all(&(self.vocab.len() as u32).to_le_bytes())?;
@@ -120,6 +122,54 @@ impl BpeTokenizer {
         }
         Ok(())
     }
+
+    pub fn load(path: &str) -> std::io::Result<Self> {
+        let mut file = std::fs::File::open(path)?;
+        let mut magic = [0u8; 8];
+        file.read_exact(&mut magic)?;
+        if &magic != b"CTXBPE01" {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid tokenizer file"));
+        }
+        let read_u32 = |file: &mut std::fs::File| -> std::io::Result<u32> {
+            let mut bytes = [0u8; 4];
+            file.read_exact(&mut bytes)?;
+            Ok(u32::from_le_bytes(bytes))
+        };
+        let vocab_count = read_u32(&mut file)? as usize;
+        if vocab_count < 5 || vocab_count > 100_000 {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "tokenizer vocabulary out of range"));
+        }
+        let mut vocab = Vec::with_capacity(vocab_count);
+        for _ in 0..vocab_count {
+            let len = read_u32(&mut file)? as usize;
+            if len > 1_000_000 {
+                return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "token too large"));
+            }
+            let mut bytes = vec![0u8; len];
+            file.read_exact(&mut bytes)?;
+            vocab.push(String::from_utf8(bytes).map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?);
+        }
+        let merge_count = read_u32(&mut file)? as usize;
+        if merge_count > 100_000 {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "merge count out of range"));
+        }
+        let mut ranks = HashMap::new();
+        for rank in 0..merge_count {
+            let mut parts = Vec::new();
+            for _ in 0..2 {
+                let len = read_u32(&mut file)? as usize;
+                if len > 1_000_000 {
+                    return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "merge token too large"));
+                }
+                let mut bytes = vec![0u8; len];
+                file.read_exact(&mut bytes)?;
+                parts.push(String::from_utf8(bytes).map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?);
+            }
+            ranks.insert((parts.remove(0), parts.remove(0)), rank);
+        }
+        let token_ids = vocab.iter().enumerate().map(|(i, token)| (token.clone(), i as u32)).collect();
+        Ok(Self { vocab, token_ids, ranks })
+    }
 }
 
 #[cfg(test)]
@@ -131,6 +181,16 @@ mod tests {
         let text = "hello world hello";
         let tokenizer = BpeTokenizer::train(text, 64);
         let ids = tokenizer.encode(text);
-        assert_eq!(tokenizer.decode(&ids), "hello world hello");
+        assert_eq!(tokenizer.decode(&ids), text);
+    }
+
+    #[test]
+    fn tokenizer_checkpoint_round_trip() {
+        let path = std::env::temp_dir().join(format!("coratex-bpe-{}.bin", std::process::id()));
+        let tokenizer = BpeTokenizer::train("سلام دنیا hello world", 64);
+        tokenizer.save(path.to_str().unwrap()).unwrap();
+        let loaded = BpeTokenizer::load(path.to_str().unwrap()).unwrap();
+        assert_eq!(loaded.decode(&loaded.encode("سلام دنیا")), "سلام دنیا");
+        let _ = std::fs::remove_file(path);
     }
 }
