@@ -35,3 +35,30 @@ The model and tokenizer are written to coratex.ctx and coratex.tokenizer.
     cmake --build build --config Release --parallel
 
 CI builds and tests on Windows and Linux.
+
+
+## CoraTex terminal console
+
+Build the interactive terminal controller and its helper programs:
+
+```bash
+cargo build --release --bins
+```
+
+The main executable is `target/release/CoraTexCli.exe` on Windows and `target/release/CoraTexCli` on Linux. Keep the adjacent `train` and `chat` executables beside it. Start the console with:
+
+```bash
+./target/release/CoraTexCli
+```
+
+On first run, copy `coratex.toml.example` to `coratex.toml`. Inside the console, use `help`, `status`, `device auto`, `settings`, `save`, `train`, and `chat`. The console animates its startup indicator and reports detected NVIDIA, AMD ROCm, and Vulkan devices.
+
+Device status is deliberately explicit: this neural baseline currently executes on CPU. GPU utilities are detected for diagnostics, but CUDA/ROCm/Vulkan model execution is not yet connected. Selecting a GPU-only mode therefore does not silently pretend to accelerate training.
+
+On Debian/Ubuntu, install the packaging prerequisite `dpkg-deb`, then run:
+
+```bash
+bash packaging/build-deb.sh
+```
+
+The package is written to `dist/coratex-cli_0.1.0_amd64.deb`. CI also uploads Windows, Linux, and Debian artifacts when builds pass.
