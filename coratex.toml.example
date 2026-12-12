@@ -1,0 +1,6 @@
+device = "auto"
+model = "coratex.ctx"
+dataset = "datasets/train.txt"
+epochs = "2"
+vocab = "256"
+width = "32"
